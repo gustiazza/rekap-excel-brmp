@@ -1,108 +1,104 @@
-# RekapXL — Sistem Rekap Data Excel Multi-User
+# Laporan Realisasi Anggaran — Lingkup BRMP Perkebunan
 
-Pengguna mengunggah file Excel. Sistem membaca warna latar sel, mengambil **hanya baris berwarna kuning**,
-dan menyimpannya ke satu database bersama nama pengguna yang mengunggah (diambil dari akun login, bukan input manual).
+Sistem web multi-pengguna untuk merekap laporan realisasi anggaran satuan kerja (satker). Setiap satker mengunggah file Excel (basis Akrual dan SP2D), lalu sistem menghimpun hasilnya dalam satu database terpusat dan menampilkannya sebagai rekap, grafik, dan PDF siap cetak.
 
-Stack: React + Vite + Tailwind + Chart.js | Node.js + Express + Prisma + PostgreSQL + JWT + bcrypt + ExcelJS.
+**Demo:** https://lra.brmpperkebunan.workers.dev
 
-## 1. Prasyarat
-- Node.js 18 atau lebih baru
-- PostgreSQL 14 atau lebih baru (atau Docker, lihat langkah 2)
+---
 
-## 2. Siapkan database
-Pilih salah satu.
+## Fitur
 
-**A. Dengan Docker** (dari folder root proyek):
-```bash
-docker compose up -d
+- **Autentikasi** berbasis NIP dan password (JWT), dengan dua peran: `ADMIN` dan `USER`.
+- **Upload Excel** per satker untuk kategori **Akrual** dan **SP2D**. Sistem membaca baris yang relevan dan menyimpannya sebagai rekap.
+- **Dashboard**
+  - Ringkasan Pagu Total, Pagu Efektif, Realisasi Akrual, dan Realisasi SP2D.
+  - **Rekap per Satker** dengan kolom persentase dan target SP2D sampai tanggal yang dipilih.
+  - **Grafik perbandingan antar satker** (Pagu Efektif, Realisasi SP2D, % Target SP2D).
+  - Rekap **Realisasi Akrual** dan **SP2D** per jenis belanja (pegawai, barang, modal).
+  - **Rekap BRMP Perkebunan** per Program, RO, Komponen, dan Sub-komponen (hanya untuk Admin dan satker BRMP Perkebunan).
+  - Filter tanggal untuk melihat kondisi pada waktu tertentu.
+- **Pagu & Target**: pengisian Pagu Total dan % Target SP2D secara manual.
+- **Pelaporan**: riwayat upload, pencarian satker/pengguna, dan detail per file.
+- **Export PDF** (A4 lanskap) dengan judul dan tanggal mengikuti filter, serta sumber data di bawah tiap tabel.
+- **Kelola Pengguna** oleh Admin.
+
+## Teknologi
+
+| Bagian | Teknologi |
+| --- | --- |
+| Frontend | React 18, Vite, Tailwind CSS, React Router, Axios |
+| Backend | Node.js, Express, JWT, bcryptjs, multer, ExcelJS |
+| Database | PostgreSQL (Neon) dengan Prisma 6 |
+| PDF | jsPDF dan jspdf-autotable |
+| Hosting | Frontend di Cloudflare, backend di SnapDeploy, database di Neon |
+
+## Struktur Proyek
+
+```
+.
+├── backend/
+│   ├── prisma/          # schema.prisma dan migrasi
+│   └── src/             # controllers, routes, middleware, config
+└── frontend/
+    ├── public/          # logo dan aset statis
+    ├── wrangler.jsonc   # konfigurasi deploy Cloudflare
+    └── src/             # pages, components, services, utils
 ```
 
-**B. PostgreSQL manual:** buat database kosong, misalnya `rekap_excel`:
-```sql
-CREATE DATABASE rekap_excel;
-```
+## Menjalankan Secara Lokal
 
-## 3. Jalankan backend
+Prasyarat: Node.js 18+ dan database PostgreSQL (disarankan branch Neon khusus pengembangan, bukan database produksi).
+
+### 1. Backend
+
 ```bash
 cd backend
 npm install
-cp .env.example .env        # Windows: copy .env.example .env
+cp .env.example .env      # lalu isi nilainya (lihat tabel di bawah)
+npx prisma migrate deploy
+npm run dev
 ```
-Edit `.env`:
-- `DATABASE_URL` sesuaikan user, password, dan nama database.
-- `JWT_SECRET` ganti dengan string acak panjang. Contoh pembuatan:
-  `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`
-- `ADMIN_EMAIL` dan `ADMIN_PASSWORD` untuk akun admin pertama.
 
-Lalu:
-```bash
-npx prisma migrate dev --name init   # membuat tabel users, uploads, rekap_data
-npm run seed                          # membuat akun admin pertama
-npm run dev                           # API berjalan di http://localhost:5000
-```
-Cek: buka http://localhost:5000/health, hasilnya `{"ok":true}`.
+Variabel lingkungan backend:
 
-## 4. Jalankan frontend
-Buka terminal baru:
+| Nama | Keterangan |
+| --- | --- |
+| `DATABASE_URL` | Connection string PostgreSQL (Neon pooler) |
+| `JWT_SECRET` | Kunci rahasia JWT (wajib, string acak yang panjang) |
+| `JWT_EXPIRES_IN` | Masa berlaku token, misalnya `8h` |
+| `CLIENT_URL` | Alamat frontend yang diizinkan (CORS), pisahkan dengan koma bila lebih dari satu |
+| `MAX_UPLOAD_MB` | Batas ukuran file upload |
+| `PORT` | Port server |
+
+### 2. Frontend
+
 ```bash
 cd frontend
 npm install
-npm run dev                           # http://localhost:5173
+npm run dev
 ```
-Login dengan `ADMIN_EMAIL` / `ADMIN_PASSWORD` dari `.env`, lalu buat pengguna lain di menu **Kelola Pengguna**.
-Saat development, Vite meneruskan `/api` ke `localhost:5000`, jadi tidak perlu konfigurasi tambahan.
 
-## 5. Cara kerja deteksi baris kuning
-1. Sistem mencari baris header (pada 30 baris pertama) dengan mencocokkan nama kolom:
-   `Uraian`, `Pagu Revisi`, `Lock Pagu`, `Periode Lalu`, `Periode Ini`, `Sampai Periode`, `%`/`Persentase`, `Sisa Anggaran`.
-   Jika header tidak ditemukan, kolom dibaca berurutan A sampai H dengan urutan di atas.
-2. Untuk setiap baris data, sistem menghitung sel yang berisi data dan berapa di antaranya berlatar kuning.
-   Jika proporsinya >= `YELLOW_ROW_THRESHOLD` (default `0.5` = 50%), baris diambil.
-3. Warna dinormalisasi dari ARGB/RGB, theme color + tint, dan indexed color, lalu dicek di ruang HSL/HSV
-   (hue 40-70, saturasi >= 0.15, kecerahan >= 0.6). Jadi kuning murni (FFFF00), kuning muda, dan emas/kuning
-   tema Office terbaca, tanpa satu kode RGB yang di-hardcode. Ambang ini ada di `backend/src/config.js`.
-4. Seluruh worksheet yang terlihat (tidak tersembunyi) diproses.
+Variabel lingkungan frontend:
 
-Fungsi utama ada di `backend/src/services/colorDetector.js`:
-`detectYellowColor(cell)`, `isYellowRow(row, opts)`, `extractYellowRows(worksheet, opts)`.
+| Nama | Keterangan |
+| --- | --- |
+| `VITE_API_URL` | Alamat API backend, misalnya `https://backend.example.com/api`. Bila kosong, dipakai `/api` |
 
-## 6. Keamanan dan hak akses
-- Password disimpan sebagai hash bcrypt. Login dibatasi 20 percobaan per 15 menit.
-- Setiap request memverifikasi JWT dan memuat ulang role/status dari database, sehingga akun yang dinonaktifkan
-  langsung ditolak. Pengecekan role dilakukan di backend, bukan hanya menyembunyikan menu.
-- USER hanya dapat membuka upload, rekap, dan export miliknya. Endpoint `/api/users` dan hapus upload hanya untuk ADMIN.
-- Pengguna yang sudah punya riwayat upload tidak bisa dihapus (cukup dinonaktifkan) agar identitas uploader tidak hilang.
+## Deploy
 
-## 7. Endpoint API
-| Method | Path | Akses |
-|---|---|---|
-| POST | /api/auth/login | publik |
-| GET | /api/auth/me | login |
-| PUT | /api/auth/password | login |
-| GET | /api/dashboard | login (isi berbeda per role) |
-| POST | /api/uploads | login (field form `file`) |
-| GET | /api/uploads | login (USER: miliknya, ADMIN: semua) |
-| GET | /api/uploads/:id | pemilik atau ADMIN |
-| DELETE | /api/uploads/:id | ADMIN |
-| GET | /api/rekap | login (filter: search, user_id, upload_id, file, date_from, date_to, page) |
-| GET | /api/rekap/export | login (filter sama, hasil file .xlsx) |
-| GET, POST | /api/users | ADMIN |
-| PUT | /api/users/:id | ADMIN |
-| PUT | /api/users/:id/status | ADMIN |
-| PUT | /api/users/:id/password | ADMIN |
-| DELETE | /api/users/:id | ADMIN |
+- **Backend (SnapDeploy):** hubungkan repo, isi context directory `backend`, dan atur environment variable di atas. Endpoint `/health` dapat dipakai untuk memeriksa status server. Paket gratis tidur setelah 15 menit tanpa request, jadi request pertama bisa lambat.
+- **Frontend (Cloudflare):** Root directory `frontend`, build command `npm run build`, deploy command `npx wrangler deploy`. Folder hasil build (`dist`) diatur di `frontend/wrangler.jsonc`. Atur `VITE_API_URL` sebagai *build variable*.
+- **Database (Neon):** terapkan migrasi dengan `npx prisma migrate deploy`. Buat backup (branch) sebelum mengubah struktur tabel.
 
-## 8. Production
-```bash
-cd frontend && npm run build        # hasil di frontend/dist
-cd ../backend && npx prisma migrate deploy && npm start
-```
-Set `VITE_API_URL` di frontend (URL API lengkap) sebelum build, dan `CLIENT_URL` di backend ke domain frontend.
-Gunakan HTTPS dan `JWT_SECRET` yang kuat.
+Setelah alamat frontend berubah, perbarui `CLIENT_URL` di backend lalu restart.
 
-## 9. Batasan yang perlu diketahui
-- Hanya format **.xlsx**. Format .xls lama tidak menyimpan warna secara andal dan tidak didukung ExcelJS;
-  simpan ulang file sebagai .xlsx.
-- Warna tema dihitung dengan palet Office default. Jika file memakai tema kustom, gunakan warna kuning standar
-  (FFFF00) atau warna dari palet "Standard Colors".
-- Header yang terpecah di dua baris digabung (merged) dibaca per sel pada baris yang berisi nama kolom.
+## Keamanan
+
+- Jangan commit file `.env`, `DATABASE_URL`, atau `JWT_SECRET`. Simpan di environment variable hosting.
+- Gunakan repositori privat bila berisi data instansi.
+- Password disimpan dalam bentuk hash (bcryptjs).
+- Aktifkan autentikasi dua faktor pada akun GitHub, Cloudflare, SnapDeploy, dan Neon.
+
+## Lisensi
+
+Digunakan secara internal oleh BRMP Perkebunan. Hak penggunaan dan distribusi mengikuti ketentuan instansi.
