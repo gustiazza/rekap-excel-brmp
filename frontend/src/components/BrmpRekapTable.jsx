@@ -21,6 +21,8 @@ const num = `${td} !px-3 whitespace-nowrap text-center tabular-nums`;
 // No, Kode, Uraian, Pagu Total, Pagu Efektif, Realisasi Akrual, % Akrual, Realisasi SP2D, % SP2D, Sisa Anggaran, % Target, Gap
 const WIDTHS = [44, 100, 320, 148, 148, 148, 88, 148, 88, 164, 150, 92];
 const GREEN_HEAD = headStyle(THEME.green.head);
+// Tiga kolom pertama (No, Kode, Uraian) tetap di tempat saat tabel digeser ke samping
+const STICKY_EDGE = { boxShadow: '2px 0 0 rgba(148,163,184,0.35)' };
 const MIN_WIDTH = WIDTHS.reduce((a, b) => a + b, 0);
 
 // Tampilan tiap tingkat: warna latar, ketebalan huruf, dan menjorok uraian
@@ -80,9 +82,9 @@ export default function BrmpRekapTable({ data, loading = false, manual, search =
 
           <thead>
             <tr>
-              <th className={hc} style={GREEN_HEAD}>No</th>
-              <th className={`${th} text-left`} style={GREEN_HEAD}>Kode</th>
-              <th className={`${th} text-left`} style={GREEN_HEAD}>Program / RO / Komponen / Sub Komponen</th>
+              <th className={`${hc} sticky left-0 z-20`} style={GREEN_HEAD}>No</th>
+              <th className={`${th} sticky left-[44px] z-20 text-left`} style={GREEN_HEAD}>Kode</th>
+              <th className={`${th} sticky left-[144px] z-20 text-left`} style={{ ...GREEN_HEAD, ...STICKY_EDGE }}>Program / RO / Komponen / Sub Komponen</th>
               <th className={hc} style={GREEN_HEAD}>Pagu Total (Rp)</th>
               <th className={hc} style={GREEN_HEAD}>Pagu Efektif (Rp)</th>
               <th className={hc} style={GREEN_HEAD}>Realisasi Akrual (Rp)</th>
@@ -111,7 +113,7 @@ export default function BrmpRekapTable({ data, loading = false, manual, search =
             {/* BARIS JUDUL: TOTAL SATKER (angka sama dengan tabel Rekap per satker) */}
             {!loading && satker && top && rows.length > 0 && (
               <tr className="font-semibold text-slate-900" style={{ backgroundColor: THEME.green.total }}>
-                <td className={`${td} text-left`} colSpan={3}>
+                <td className={`${td} sticky left-0 z-10 text-left`} colSpan={3} style={{ backgroundColor: THEME.green.total, ...STICKY_EDGE }}>
                   {satker.name}
                 </td>
                 <td className={num}>
@@ -136,11 +138,12 @@ export default function BrmpRekapTable({ data, loading = false, manual, search =
               satker &&
               visible.map(({ r, i }) => {
                 const lv = LEVEL[r.level] || LEVEL.SUBKOMPONEN;
+                const bg = LEVEL_COLORS[r.level] || LEVEL_COLORS.SUBKOMPONEN;
                 return (
-                  <tr key={`${r.key}-${i}`} className={lv.row} style={{ backgroundColor: LEVEL_COLORS[r.level] || LEVEL_COLORS.SUBKOMPONEN }}>
-                    <td className={`${td} text-center font-normal text-slate-500`}>{i + 1}</td>
-                    <td className={`${td} text-left whitespace-nowrap`}>{r.kode}</td>
-                    <td className={`${td} text-left`} style={{ paddingLeft: 16 + lv.indent * 16 }}>
+                  <tr key={`${r.key}-${i}`} className={lv.row} style={{ backgroundColor: bg }}>
+                    <td className={`${td} sticky left-0 z-10 text-center font-normal text-slate-500`} style={{ backgroundColor: bg }}>{i + 1}</td>
+                    <td className={`${td} sticky left-[44px] z-10 text-left whitespace-nowrap`} style={{ backgroundColor: bg }}>{r.kode}</td>
+                    <td className={`${td} sticky left-[144px] z-10 text-left`} style={{ paddingLeft: 16 + lv.indent * 16, backgroundColor: bg, ...STICKY_EDGE }}>
                       {r.uraian}
                     </td>
                     <td className={num}>
