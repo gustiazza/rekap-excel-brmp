@@ -13,6 +13,7 @@ import { BelanjaMatrixTable, GroupRekapTable, RekapSection, SatkerRekapTable } f
 import BrmpRekapTable from '../components/BrmpRekapTable';
 import SatkerChart from '../components/SatkerChart';
 import { buildItems } from '../utils/bulkInput';
+import ConfirmModal from '../components/ConfirmModal';
 
 
 /* ------------------------------------------------------------------ */
@@ -155,6 +156,7 @@ export default function Dashboard() {
   const [bulkDate, setBulkDate] = useState('');
   const [bulkBusy, setBulkBusy] = useState(false);
   const [bulkError, setBulkError] = useState('');
+  const [confirmCancel, setConfirmCancel] = useState(false);
 
   const isAdmin = user.role === 'ADMIN';
   const showBrmp = isAdmin || (user.satker?.name || '').trim().toLowerCase() === 'brmp perkebunan';
@@ -179,11 +181,16 @@ export default function Dashboard() {
     setBulkOn(true);
   };
 
-  const cancelBulk = () => {
-    if (bulkItems.length && !window.confirm(`${bulkItems.length} perubahan belum disimpan akan dibuang. Lanjutkan?`)) return;
+  const discardBulk = () => {
+    setConfirmCancel(false);
     setBulkOn(false);
     setDrafts({});
     setBulkError('');
+  };
+
+  const cancelBulk = () => {
+    if (bulkItems.length) setConfirmCancel(true);
+    else discardBulk();
   };
 
   const saveBulk = async () => {
@@ -624,6 +631,17 @@ export default function Dashboard() {
       </div>
 
       {manual.element}
+
+      {confirmCancel && (
+        <ConfirmModal
+          title="Buang perubahan?"
+          confirmLabel="Ya, Buang Perubahan"
+          onConfirm={discardBulk}
+          onCancel={() => setConfirmCancel(false)}
+        >
+          {bulkItems.length} perubahan belum disimpan akan dibuang. Tindakan ini tidak dapat dibatalkan.
+        </ConfirmModal>
+      )}
 
       {loading && (
         <span className="sr-only" role="status">
