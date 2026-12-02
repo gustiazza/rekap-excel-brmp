@@ -8,7 +8,8 @@ const { satkerTotals, programTotals, belanjaTotals, belanjaPerSatker } = require
 // dalam rentang tanggal upload yang dipilih. Semua pengguna melihat data seluruh satker.
 exports.get = asyncHandler(async (req, res) => {
   const range = dateRange(req.query.date_from, req.query.date_to);
-  const opts = { range, dateTo: req.query.date_to };
+  // ctx: data dasar (satker, upload terbaru, input manual) dimuat sekali dan dipakai bersama oleh semua fungsi di bawah
+  const opts = { range, dateTo: req.query.date_to, ctx: {} };
 
   const [satker, per_program, per_belanja, belanja_akrual, belanja_sp2d] = await Promise.all([
     satkerTotals(opts),
@@ -35,7 +36,7 @@ exports.group = asyncHandler(async (req, res) => {
   const satkerId = Number(req.query.satker_id);
   if (!Number.isInteger(satkerId) || satkerId <= 0) throw new HttpError(400, 'Satker tidak valid.');
   const range = dateRange(req.query.date_from, req.query.date_to);
-  const opts = { satkerId, range, dateTo: req.query.date_to };
+  const opts = { satkerId, range, dateTo: req.query.date_to, ctx: {} };
 
   const [per_program, per_belanja] = await Promise.all([programTotals(opts), belanjaTotals(opts)]);
   res.json({ satker_id: satkerId, per_program, per_belanja });

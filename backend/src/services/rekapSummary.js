@@ -65,13 +65,34 @@ async function inputsAt({ ref, satkerId, jenis } = {}) {
   return rows;
 }
 
+// Satu permintaan Dashboard memanggil beberapa fungsi di bawah yang memakai data dasar yang sama (daftar satker,
+// upload terbaru, input manual). ctx menyimpan hasilnya selama satu permintaan, jadi tiap query dijalankan sekali
+// dan semua query berjalan paralel, bukan berurutan. Tanpa ctx perilakunya sama seperti sebelumnya.
+const memo = (ctx, key, fn) => {
+  if (!ctx) return fn();
+  if (!ctx[key]) ctx[key] = fn();
+  return ctx[key];
+};
+
+const loadSatkers = (ctx, satkerId) =>
+  memo(ctx, 'satkers', () =>
+    prisma.$queryRaw`SELECT id, name FROM satker ${satkerId ? Prisma.sql`WHERE id = ${satkerId}` : Prisma.empty} ORDER BY id`
+  );
+
+const loadLatest = (ctx, { satkerId, range }) =>
+  memo(ctx, 'latest', () => prisma.$queryRaw`WITH ${latestCte({ satkerId, range })} SELECT * FROM latest`);
+
+// Semua jenis input manual yang berlaku pada tanggal acuan; pemanggil menyaring menurut jenis
+const loadInputs = (ctx, { ref, satkerId }) => memo(ctx, 'inputs', () => inputsAt({ ref, satkerId }));
+
 // Rekap per satker: pagu total & target (input manual), pagu efektif & realisasi (file terbaru tiap kategori)
-async function satkerTotals({ satkerId, range, dateTo } = {}) {
+async function satkerTotals({ satkerId, range, dateTo, ctx } = {}) {
   const ref = refDate(dateTo);
-  const satkers = await prisma.$queryRaw`
-    SELECT id, name FROM satker ${satkerId ? Prisma.sql`WHERE id = ${satkerId}` : Prisma.empty} ORDER BY id`;
-  const latest = await prisma.$queryRaw`WITH ${latestCte({ satkerId, range })} SELECT * FROM latest`;
-  const inputs = await inputsAt({ ref, satkerId });
+  const [satkers, latest, inputs] = await Promise.all([
+    loadSatkers(ctx, satkerId),
+    loadLatest(ctx, { satkerId, range }),
+    loadInputs(ctx, { ref, satkerId }),
+  ]);
 
   const upl = new Map(latest.map((u) => [`${u.satker_id}|${u.kategori}`, u]));
   const inp = new Map(inputs.map((i) => [`${i.satker_id}|${i.jenis}|${i.kode}`, i.nilai]));
@@ -136,22 +157,24 @@ async function satkerTotals({ satkerId, range, dateTo } = {}) {
 //  - pagu efektif   : file Akrual terbaru
 //  - realisasi SP2D : file SP2D terbaru
 //  - pagu total     : input manual yang berlaku pada tanggal acuan
-async function groupTotals({ tipe, satkerId, range, dateTo }) {
+async function groupTotals({ tipe, satkerId, range, dateTo, ctx }) {
   const ref = refDate(dateTo);
   const keyExpr = tipe === 'PROGRAM' ? Prisma.sql`r.kode` : Prisma.sql`LEFT(r.kode, 2)`;
   const jenis = tipe === 'PROGRAM' ? 'PAGU_PROGRAM' : 'PAGU_BELANJA';
 
-  const data = await prisma.$queryRaw`
-    WITH ${latestCte({ satkerId, range })}
-    SELECT l.kategori, ${keyExpr} AS kode, MIN(r.uraian) AS uraian,
-           COALESCE(SUM(r.pagu_revisi), 0)::float8 AS pagu,
-           COALESCE(SUM(r.sampai_periode), 0)::float8 AS sampai
-    FROM rekap_data r
-    JOIN latest l ON l.id = r.upload_id
-    WHERE r.tipe::text = ${tipe} AND r.kode IS NOT NULL
-    GROUP BY l.kategori, 2`;
-
-  const inputs = await inputsAt({ ref, satkerId, jenis });
+  const [data, allInputs] = await Promise.all([
+    prisma.$queryRaw`
+      WITH ${latestCte({ satkerId, range })}
+      SELECT l.kategori, ${keyExpr} AS kode, MIN(r.uraian) AS uraian,
+             COALESCE(SUM(r.pagu_revisi), 0)::float8 AS pagu,
+             COALESCE(SUM(r.sampai_periode), 0)::float8 AS sampai
+      FROM rekap_data r
+      JOIN latest l ON l.id = r.upload_id
+      WHERE r.tipe::text = ${tipe} AND r.kode IS NOT NULL
+      GROUP BY l.kategori, 2`,
+    loadInputs(ctx, { ref, satkerId }),
+  ]);
+  const inputs = allInputs.filter((i) => i.jenis === jenis);
 
   const map = new Map();
   const slot = (kode) => {
@@ -205,21 +228,28 @@ const belanjaTotals = (opts = {}) => groupTotals({ ...opts, tipe: 'AKUN' });
 // Rekap per satker per jenis belanja (51, 52, 53) untuk satu kategori (AKRUAL atau SP2D).
 // Setiap sel: pagu total (input manual), pagu efektif (selalu dari file Akrual), realisasi (file kategori ini)
 // dan dua persentase. Baris total dihitung ulang dari jumlahnya.
-async function belanjaPerSatker({ kategori, satkerId, range, dateTo } = {}) {
+async function belanjaPerSatker({ kategori, satkerId, range, dateTo, ctx } = {}) {
   const ref = refDate(dateTo);
-  const satkers = await prisma.$queryRaw`
-    SELECT id, name FROM satker ${satkerId ? Prisma.sql`WHERE id = ${satkerId}` : Prisma.empty} ORDER BY id`;
-  const data = await prisma.$queryRaw`
-    WITH ${latestCte({ satkerId, range })}
-    SELECT l.satker_id, l.kategori, LEFT(r.kode, 2) AS kode,
-           COALESCE(SUM(r.pagu_revisi), 0)::float8 AS pagu,
-           COALESCE(SUM(r.sampai_periode), 0)::float8 AS sampai
-    FROM rekap_data r
-    JOIN latest l ON l.id = r.upload_id
-    WHERE r.tipe::text = 'AKUN' AND LEFT(r.kode, 2) IN ('51', '52', '53') AND l.kategori IN ('AKRUAL', ${kategori})
-    GROUP BY 1, 2, 3`;
-  const uploads = await prisma.$queryRaw`WITH ${latestCte({ satkerId, range })} SELECT satker_id, kategori FROM latest`;
-  const inputs = await inputsAt({ ref, satkerId, jenis: 'PAGU_BELANJA' });
+  // Query nilai belanja memuat Akrual dan SP2D sekaligus, jadi pemanggilan untuk kedua kategori memakai satu query
+  const loadData = () =>
+    memo(ctx, 'akunData', () =>
+      prisma.$queryRaw`
+        WITH ${latestCte({ satkerId, range })}
+        SELECT l.satker_id, l.kategori, LEFT(r.kode, 2) AS kode,
+               COALESCE(SUM(r.pagu_revisi), 0)::float8 AS pagu,
+               COALESCE(SUM(r.sampai_periode), 0)::float8 AS sampai
+        FROM rekap_data r
+        JOIN latest l ON l.id = r.upload_id
+        WHERE r.tipe::text = 'AKUN' AND LEFT(r.kode, 2) IN ('51', '52', '53') AND l.kategori IN ('AKRUAL', 'SP2D')
+        GROUP BY 1, 2, 3`
+    );
+  const [satkers, data, uploads, allInputs] = await Promise.all([
+    loadSatkers(ctx, satkerId),
+    loadData(),
+    loadLatest(ctx, { satkerId, range }),
+    loadInputs(ctx, { ref, satkerId }),
+  ]);
+  const inputs = allInputs.filter((i) => i.jenis === 'PAGU_BELANJA');
 
   const hasUpload = new Set(uploads.map((u) => `${u.satker_id}|${u.kategori}`));
   const val = new Map(data.map((d) => [`${d.satker_id}|${d.kategori}|${d.kode}`, d]));
@@ -261,6 +291,7 @@ module.exports = {
   belanjaPerSatker,
   latestUploadIds,
   inputsAt,
+  loadInputs,
   refDate,
   BELANJA,
   pct,

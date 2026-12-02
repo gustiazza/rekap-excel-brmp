@@ -1,5 +1,5 @@
 const prisma = require('../prisma/client');
-const { satkerTotals, latestUploadIds, inputsAt, refDate, pct, round2 } = require('./rekapSummary');
+const { satkerTotals, loadInputs, refDate, pct, round2 } = require('./rekapSummary');
 
 /*
  * Rekap khusus satker BRMP Perkebunan: baris Program, RO, Komponen dan Sub-komponen dari file Akrual dan SP2D terbaru.
@@ -62,17 +62,21 @@ async function brmpRekap({ range, dateTo } = {}) {
   if (!satker) return { satker: null, ref, top: null, rows: [] };
 
   const satkerId = satker.id;
-  const [akIds, spIds] = await Promise.all([
-    latestUploadIds({ satkerId, kategori: 'AKRUAL', range }),
-    latestUploadIds({ satkerId, kategori: 'SP2D', range }),
+
+  // Langkah 1: ringkasan satker (sudah memuat id upload Akrual dan SP2D terbaru) dan semua input manual, paralel.
+  // ctx membuat data dasar dimuat sekali dan dipakai bersama oleh satkerTotals dan pemanggilan ini.
+  const ctx = {};
+  const [summary, allInputs] = await Promise.all([
+    satkerTotals({ satkerId, range, dateTo, ctx }),
+    loadInputs(ctx, { ref, satkerId }),
   ]);
-  const [ak, sp, summary, paguIn, targetIn] = await Promise.all([
-    akIds[0] ? hierarchy(akIds[0]) : null,
-    spIds[0] ? hierarchy(spIds[0]) : null,
-    satkerTotals({ satkerId, range, dateTo }),
-    inputsAt({ ref, satkerId, jenis: 'PAGU_REKAP' }),
-    inputsAt({ ref, satkerId, jenis: 'TARGET_REKAP' }),
-  ]);
+  const paguIn = allInputs.filter((i) => i.jenis === 'PAGU_REKAP');
+  const targetIn = allInputs.filter((i) => i.jenis === 'TARGET_REKAP');
+
+  // Langkah 2: baris hierarki kedua file, paralel
+  const akId = summary.rows[0]?.upload_akrual?.id;
+  const spId = summary.rows[0]?.upload_sp2d?.id;
+  const [ak, sp] = await Promise.all([akId ? hierarchy(akId) : null, spId ? hierarchy(spId) : null]);
 
   const pagu = new Map(paguIn.map((i) => [i.kode, i.nilai]));
   const target = new Map(targetIn.map((i) => [i.kode, i.nilai]));
