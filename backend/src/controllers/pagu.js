@@ -159,6 +159,49 @@ exports.save = asyncHandler(async (req, res) => {
   res.status(201).json({ message: 'Data berhasil disimpan.', id: rows[0].id });
 });
 
+// Memakai helper yang sudah ada di file itu: toId, findSatker, canEdit, isValidDate, refDate, round2, MAX_NILAI, HttpError, prisma.
+ 
+const BATCH_JENIS = ['PAGU_SATKER', 'TARGET_SP2D', 'PAGU_REKAP', 'TARGET_REKAP'];
+ 
+// Simpan banyak nilai sekaligus (rekap BRMP Perkebunan). Semua atau tidak sama sekali (satu transaksi).
+exports.saveBatch = asyncHandler(async (req, res) => {
+  const b = req.body || {};
+  const satkerId = toId(b.satker_id);
+  await findSatker(satkerId);
+  if (!canEdit(req, satkerId)) throw new HttpError(403, 'Anda hanya dapat mengubah data satker Anda sendiri.');
+ 
+  const items = Array.isArray(b.items) ? b.items : [];
+  if (!items.length) throw new HttpError(400, 'Tidak ada perubahan untuk disimpan.');
+  if (items.length > 500) throw new HttpError(400, 'Terlalu banyak perubahan sekaligus (maksimal 500).');
+ 
+  const tanggal = b.berlaku_mulai ? String(b.berlaku_mulai) : refDate();
+  if (!isValidDate(tanggal)) throw new HttpError(400, 'Tanggal berlaku tidak valid.');
+ 
+  const clean = items.map((it, n) => {
+    const jenis = String(it?.jenis || '');
+    if (!BATCH_JENIS.includes(jenis)) throw new HttpError(400, `Baris ${n + 1}: jenis input tidak valid.`);
+    const kode = jenis.endsWith('_REKAP') ? String(it.kode || '').trim().slice(0, 200) : '';
+    if (jenis.endsWith('_REKAP') && !kode) throw new HttpError(400, `Baris ${n + 1}: kode baris rekap kosong.`);
+    const raw = typeof it.nilai === 'string' ? it.nilai.trim().replace(',', '.') : it.nilai;
+    const nilai = raw === '' || raw === null || raw === undefined ? NaN : Number(raw);
+    if (!Number.isFinite(nilai) || nilai < 0) throw new HttpError(400, `Baris ${n + 1}: nilai harus berupa angka, tidak boleh negatif.`);
+    if (jenis.startsWith('TARGET') && nilai > 100) throw new HttpError(400, `Baris ${n + 1}: persentase target tidak boleh lebih dari 100.`);
+    if (nilai > MAX_NILAI) throw new HttpError(400, `Baris ${n + 1}: nilai terlalu besar.`);
+    return { jenis, kode, nilai: round2(nilai) };
+  });
+ 
+  await prisma.$transaction(
+    clean.map(
+      (c) => prisma.$executeRaw`
+        INSERT INTO input_manual (satker_id, jenis, kode, uraian, nilai, berlaku_mulai, user_id, updated_at)
+        VALUES (${satkerId}, ${c.jenis}::"InputJenis", ${c.kode}, ${null}, ${c.nilai}, ${tanggal}::date, ${req.user.id}, now())
+        ON CONFLICT (satker_id, jenis, kode, berlaku_mulai)
+        DO UPDATE SET nilai = EXCLUDED.nilai, user_id = EXCLUDED.user_id, updated_at = now()`
+    )
+  );
+  res.status(201).json({ message: `${clean.length} nilai berhasil disimpan.`, count: clean.length });
+});
+
 // Hapus satu baris riwayat (mis. salah input)
 exports.remove = asyncHandler(async (req, res) => {
   const id = toId(req.params.id, 'ID tidak valid.');

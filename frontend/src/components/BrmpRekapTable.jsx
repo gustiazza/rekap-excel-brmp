@@ -4,11 +4,13 @@ import { fmtNum, fmtPct } from '../utils/format';
 import { card, td, th } from '../utils/ui';
 import { LEVEL_COLORS, THEME, headStyle } from '../utils/tableTheme';
 import { targetLabel } from '../utils/refDate';
+import { cleanTyped, isChanged, keyOf } from '../utils/bulkInput';
 
 /*
  * Rekap khusus BRMP Perkebunan: baris Program, RO, Komponen dan Sub-komponen.
  * Pagu Total dan % Target SP2D diinput manual per baris (klik angkanya); kolom lain dari file Akrual / SP2D.
  * manual (opsional): { canEdit(satkerId), edit(spec), history(spec) }
+ * bulk (opsional): { on, drafts, set(jenis, kode, teks) }; bila on, sel Pagu Total dan % Target menjadi kolom isian
  */
 
 const dash = <span className="text-slate-400">-</span>;
@@ -43,7 +45,7 @@ function Message({ children }) {
   );
 }
 
-export default function BrmpRekapTable({ data, loading = false, manual, search = '', refDate }) {
+export default function BrmpRekapTable({ data, loading = false, manual, bulk, search = '', refDate }) {
   const satker = data?.satker;
   const top = data?.top;
   const rows = data?.rows ?? [];
@@ -60,7 +62,25 @@ export default function BrmpRekapTable({ data, loading = false, manual, search =
   }
   const visible = rows.map((r, i) => ({ r, i })).filter(({ r }) => !q || keep.has(r.key));
 
-  const cell = (row, jenis, kode, value, show, label, current) => (
+  const cell = (row, jenis, kode, value, show, label, current) => {
+    if (bulk?.on && editable) {
+      const draft = bulk.drafts[keyOf(jenis, kode)];
+      const changed = isChanged(draft, value);
+      return (
+        <input
+          type="text"
+          inputMode="decimal"
+          aria-label={`${label} ${row}`}
+          placeholder="Isi"
+          value={draft ?? (value === null || value === undefined ? '' : String(Number(value)))}
+          onChange={(e) => bulk.set(jenis, kode, cleanTyped(e.target.value))}
+          className={`w-full rounded border px-2 py-1 text-center text-sm font-normal tabular-nums text-slate-900 outline-none focus:ring-2 focus:ring-amber-300 ${
+            changed ? 'border-amber-400 bg-amber-50' : 'border-slate-300 bg-white'
+          }`}
+        />
+      );
+    }
+    return (
     <ManualCell
       value={value}
       show={show}
@@ -68,7 +88,8 @@ export default function BrmpRekapTable({ data, loading = false, manual, search =
       onEdit={manual && (() => manual.edit({ satkerId: satker.id, jenis, kode, label: `${label} ${row}`, current }))}
       onHistory={manual && (() => manual.history({ satkerId: satker.id, jenis, kode, label: `${label[0].toUpperCase()}${label.slice(1)} ${row}` }))}
     />
-  );
+    );
+  };
 
   return (
     <div className={`${card} overflow-hidden`}>

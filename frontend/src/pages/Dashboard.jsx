@@ -12,6 +12,7 @@ import DatePicker from '../components/DatePicker';
 import { BelanjaMatrixTable, GroupRekapTable, RekapSection, SatkerRekapTable } from '../components/RekapTables';
 import BrmpRekapTable from '../components/BrmpRekapTable';
 import SatkerChart from '../components/SatkerChart';
+import { buildItems } from '../utils/bulkInput';
 
 
 /* ------------------------------------------------------------------ */
@@ -148,6 +149,13 @@ export default function Dashboard() {
   const [brmpPdfBusy, setBrmpPdfBusy] = useState(false);
   const [brmpSearch, setBrmpSearch] = useState('');
 
+  // Isi massal Pagu Total dan % Target SP2D di rekap BRMP: nilai ditahan sebagai draft sampai "Simpan Semua"
+  const [bulkOn, setBulkOn] = useState(false);
+  const [drafts, setDrafts] = useState({});
+  const [bulkDate, setBulkDate] = useState('');
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const [bulkError, setBulkError] = useState('');
+
   const isAdmin = user.role === 'ADMIN';
   const showBrmp = isAdmin || (user.satker?.name || '').trim().toLowerCase() === 'brmp perkebunan';
   const canEditSatker = (id) => isAdmin || user.satker?.id === Number(id);
@@ -160,6 +168,51 @@ export default function Dashboard() {
   });
 
   const loading = !data;
+
+  const canBulk = Boolean(showBrmp && brmp?.satker && canEditSatker(brmp.satker.id) && brmp.rows?.length);
+  const bulkItems = bulkOn && brmp ? buildItems(drafts, brmp) : [];
+
+  const startBulk = () => {
+    setDrafts({});
+    setBulkError('');
+    setBulkDate(brmp?.ref || '');
+    setBulkOn(true);
+  };
+
+  const cancelBulk = () => {
+    if (bulkItems.length && !window.confirm(`${bulkItems.length} perubahan belum disimpan akan dibuang. Lanjutkan?`)) return;
+    setBulkOn(false);
+    setDrafts({});
+    setBulkError('');
+  };
+
+  const saveBulk = async () => {
+    if (!bulkItems.length || bulkBusy) return;
+    setBulkBusy(true);
+    setBulkError('');
+    try {
+      const res = await api.put('/pagu/batch', { satker_id: brmp.satker.id, berlaku_mulai: bulkDate || undefined, items: bulkItems });
+      setNotice(res.data?.message || 'Perubahan berhasil disimpan.');
+      setBulkOn(false);
+      setDrafts({});
+      setReloadKey((k) => k + 1);
+    } catch (e) {
+      setBulkError(errMsg(e));
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  // Peringatan bila halaman ditutup saat ada perubahan yang belum disimpan
+  useEffect(() => {
+    if (!bulkItems.length) return undefined;
+    const warn = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [bulkItems.length]);
 
   // Filter tanggal memuat ulang seluruh rekap; tabel lama tetap tampil (redup) selama memuat
   const [refreshing, setRefreshing] = useState(false);
@@ -509,7 +562,7 @@ export default function Dashboard() {
           title="Rekap BRMP Perkebunan"
           subtitle="Baris Program, RO, Komponen, dan Sub-komponen dari file Akrual dan SP2D terbaru. Pagu Total dan % Target SP2D diinput manual per baris: klik angkanya untuk mengisi."
           actions={
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex w-full flex-wrap items-center gap-3">
               <input
                 type="search"
                 className={`${input} w-full sm:w-64`}
@@ -521,11 +574,46 @@ export default function Dashboard() {
               <button type="button" className={btnGhost} onClick={downloadBrmpPdf} disabled={!brmp?.rows?.length || brmpPdfBusy}>
                 {brmpPdfBusy ? 'Membuat PDF…' : 'Download PDF'}
               </button>
+              {canBulk && !bulkOn && (
+                <button type="button" className={`${btnGhost} ml-auto`} onClick={startBulk}>
+                  Isi Pagu Total dan Target SP2D
+                </button>
+              )}
             </div>
           }
         >
+          {bulkOn && (
+            <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
+              <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
+                <p className="text-sm text-slate-700">
+                  Isi Pagu Total dan % Target SP2D, lalu tekan Simpan Semua. Kolom yang dikosongkan tidak diubah.
+                </p>
+                <DatePicker
+                  className="w-full sm:w-44"
+                  ariaLabel="Berlaku mulai"
+                  placeholder="Berlaku mulai"
+                  align="right"
+                  value={bulkDate}
+                  onChange={setBulkDate}
+                />
+
+                <div className="col-span-2 flex flex-wrap items-center gap-3">
+                  <span className="text-sm text-slate-700">{bulkItems.length} perubahan belum disimpan</span>
+                  <button type="button" className={btnGhost} onClick={cancelBulk} disabled={bulkBusy}>
+                    Batal
+                  </button>
+                  <button type="button" className={btnPrimary} onClick={saveBulk} disabled={!bulkItems.length || bulkBusy}>
+                    {bulkBusy ? 'Menyimpan…' : `Simpan Semua${bulkItems.length ? ` (${bulkItems.length})` : ''}`}
+                  </button>
+                </div>
+              </div>
+
+              {bulkError && <p role="alert" className="mt-2 text-sm text-red-700">{bulkError}</p>}
+            </div>
+          )}
           <BrmpRekapTable 
             data={brmp} 
+            bulk={{ on: bulkOn, drafts, set: (jenis, kode, v) => setDrafts((d) => ({ ...d, [`${jenis}|${kode}`]: v })) }}
             search={brmpSearch} 
             loading={!brmp}
             refDate={brmp?.ref}

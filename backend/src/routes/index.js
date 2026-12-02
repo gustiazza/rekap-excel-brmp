@@ -34,6 +34,7 @@ router.get('/satker/summary', authenticate, satker.summary);
 router.get('/pagu', authenticate, pagu.get);
 router.get('/pagu/riwayat', authenticate, pagu.history);
 router.put('/pagu', authenticate, pagu.save);
+router.put('/pagu/batch', authenticate, pagu.saveBatch);
 router.delete('/pagu/:id', authenticate, pagu.remove);
 
 // Dashboard
