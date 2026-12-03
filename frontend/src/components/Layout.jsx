@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { ROLE_LABEL } from '../utils/format';
+import ConfirmModal from './ConfirmModal';
 
 const ITEMS = [
   { to: '/', label: 'Dashboard', end: true },
@@ -21,10 +22,16 @@ export default function Layout() {
     window.scrollTo(0, 0);
   }, [pathname]);
   const [open, setOpen] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
 
   const handleLogout = () => {
     logout();
     navigate('/login');
+  };
+
+  const askLogout = () => {
+    setOpen(false);
+    setConfirmLogout(true);
   };
 
   const linkCls = ({ isActive }) =>
@@ -65,7 +72,7 @@ export default function Layout() {
           <p className="mb-3 truncate text-xs text-slate-500" title={user.satker?.name}>
             {user.satker ? user.satker.name : 'Semua satker'}
           </p>
-          <button onClick={handleLogout} className="w-full rounded-lg border border-slate-700 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800">
+          <button onClick={askLogout} className="w-full rounded-lg border border-slate-700 py-2 text-sm font-medium text-slate-200 hover:bg-slate-800">
             Logout
           </button>
         </div>
@@ -82,6 +89,22 @@ export default function Layout() {
           <Outlet />
         </main>
       </div>
+
+      {/* Dipasang di luar sidebar supaya posisinya tidak ikut bergeser bersama panel menu di layar kecil */}
+      {confirmLogout && (
+        <ConfirmModal
+          title="Keluar dari akun?"
+          variant="primary"
+          confirmLabel="Ya, Keluar"
+          onConfirm={() => {
+            setConfirmLogout(false);
+            handleLogout();
+          }}
+          onCancel={() => setConfirmLogout(false)}
+        >
+          Anda akan keluar dari sistem dan perlu login lagi untuk melanjutkan.
+        </ConfirmModal>
+      )}
     </div>
   );
 }
