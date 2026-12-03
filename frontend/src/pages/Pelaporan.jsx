@@ -160,7 +160,7 @@ export default function Pelaporan() {
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-slate-900">Pelaporan</h1>
           <p className="mt-1 text-sm text-slate-500">
-            Hasil rekap seluruh satker dan riwayat upload
+            Hasil rekap seluruh satker dan riwayat unggahan
           </p>
         </div>
       </div>
@@ -233,7 +233,7 @@ export default function Pelaporan() {
       {/* REKAP PER SATKER (sama dengan Dashboard; mengikuti filter satker dan tanggal) */}
       <RekapSection
         title="Rekap per satker"
-        subtitle="File terbaru tiap satker pada rentang tanggal upload yang dipilih, untuk kategori Akrual dan SP2D."
+        subtitle="File terbaru tiap satker pada rentang tanggal unggahan yang dipilih, untuk kategori Akrual dan SP2D."
       >
         <SatkerRekapTable rows={summary?.rows} total={summary?.total} loading={summaryLoading} />
       </RekapSection>
@@ -242,9 +242,9 @@ export default function Pelaporan() {
       <section className={card} aria-busy={loading}>
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
           <div>
-            <h2 className="text-base font-bold text-slate-900">Riwayat upload</h2>
+            <h2 className="text-base font-bold text-slate-900">Riwayat Unggah</h2>
             <p className="mt-1 text-xs text-slate-400">
-              Semua upload tetap tersimpan. Dashboard memakai file terbaru tiap satker pada masing-masing kategori.
+              Semua unggahan tetap tersimpan. Dashboard memakai file terbaru tiap satker pada masing-masing kategori.
             </p>
           </div>
 
@@ -289,7 +289,7 @@ export default function Pelaporan() {
                 <th className={`${th} text-left`}>File</th>
                 <th className={`${th} text-center`}>Kategori</th>
                 <th className={`${th} text-center`}>Jumlah Data</th>
-                <th className={`${th} text-center`}>Tanggal Upload</th>
+                <th className={`${th} text-center`}>Tanggal Unggah</th>
                 <th className={`${th} text-center`}>Status</th>
                 <th className={`${th} text-center`}>Aksi</th>
               </tr>
@@ -368,7 +368,7 @@ export default function Pelaporan() {
       {/* POPUP HAPUS FILE UPLOAD */}
       {target && (
         <ConfirmModal
-          title="Hapus file upload?"
+          title="Hapus file unggah?"
           confirmLabel="Ya, Hapus File"
           busy={deleting}
           error={deleteError}
@@ -390,8 +390,8 @@ export default function Pelaporan() {
           -nya? Tindakan ini tidak dapat dibatalkan.
           {target.is_latest && (
             <span className="mt-2 block text-slate-600">
-              File ini adalah yang terbaru untuk satker dan kategorinya. Jika ada upload sebelumnya,
-              dashboard otomatis memakai upload tersebut.
+              File ini adalah yang terbaru untuk satker dan kategorinya. Jika ada unggahan sebelumnya,
+              dashboard otomatis memakai unggahan tersebut.
             </span>
           )}
         </ConfirmModal>

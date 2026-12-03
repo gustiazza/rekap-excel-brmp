@@ -373,7 +373,7 @@ export default function PaguTarget() {
                 {data && data.programs.length === 0 && (
                   <tr>
                     <td colSpan={6} className={`${td} py-8 text-center text-slate-500`}>
-                      Belum ada program. Upload file satker ini atau tambah program manual.
+                      Belum ada program. Unggah file satker ini atau tambah program manual.
                     </td>
                   </tr>
                 )}

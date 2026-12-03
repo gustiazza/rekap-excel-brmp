@@ -255,7 +255,7 @@ export default function Users() {
                 <th className={`${th} text-left`}>Satker</th>
                 <th className={`${th} text-center`}>Role</th>
                 <th className={`${th} text-center`}>Status</th>
-                <th className={`${th} text-center`}>Upload</th>
+                <th className={`${th} text-center`}>Unggahan</th>
                 <th className={`${th} text-center`}>Dibuat</th>
                 <th className={`${th} text-center`}>Aksi</th>
               </tr>

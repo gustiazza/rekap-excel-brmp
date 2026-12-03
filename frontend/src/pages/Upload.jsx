@@ -9,8 +9,8 @@ import { btnGhost, btnPrimary, card } from '../utils/ui';
 const MAX_MB = 10;
 
 const KATEGORI = [
-  { value: 'AKRUAL', label: 'Akrual', hint: 'Dipakai untuk Pagu Efektif dan Realisasi Akrual.' },
-  { value: 'SP2D', label: 'SP2D', hint: 'Dipakai untuk Realisasi SP2D.' },
+  { value: 'AKRUAL', label: 'Akrual', hint: 'Unggah file realisasi akrual sampai dengan level akun.' },
+  { value: 'SP2D', label: 'SP2D', hint: 'Unggah file realisasi SP2D sampai dengan level akun.' },
 ];
 
 /**
@@ -32,7 +32,7 @@ function UploadBox({ kategori, label, hint, admin, satkerId, onNeedSatker }) {
     if (!f) return setFile(null);
     if (/\.xls$/i.test(f.name)) {
       setFile(null);
-      return setError('Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx lalu upload kembali.');
+      return setError('Format .xls lama tidak didukung. Simpan ulang file sebagai .xlsx lalu unggah kembali.');
     }
     if (!/\.xlsx$/i.test(f.name)) {
       setFile(null);
@@ -175,10 +175,9 @@ export default function Upload() {
   return (
     <div className="mx-auto max-w-4xl space-y-6">
       <div>
-        <h1 className="text-2xl font-bold text-slate-900">Upload Excel</h1>
-        <p className="text-sm text-slate-500">
-          Unggah file Akrual dan file SP2D sesuai kategorinya. Keduanya boleh diunggah terpisah. Upload baru tidak
-          menghapus upload lama; dashboard memakai file terbaru tiap satker pada masing-masing kategori
+        <h1 className="text-2xl font-bold text-slate-900">Unggah File Realisasi</h1>
+        <p className="text-sm text-slate-500 mt-1">
+         File realisasi bersumber dari aplikasi SAKTI berbasis Akrual dan SP2D
           {user.satker ? `, atas nama ${user.satker.name}` : ''}.
         </p>
       </div>
@@ -211,7 +210,7 @@ export default function Upload() {
             hint={k.hint}
             admin={admin}
             satkerId={satkerId}
-            onNeedSatker={() => setSatkerError('Pilih satker tujuan upload.')}
+            onNeedSatker={() => setSatkerError('Pilih satker tujuan unggah file.')}
           />
         ))}
       </div>

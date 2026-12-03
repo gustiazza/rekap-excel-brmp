@@ -103,7 +103,7 @@ const EmptyRow = ({ cols, children }) => (
   </tr>
 );
 
-const uploadInfo = (label, u) => `${label} ${u ? fmtShortDate(u.uploaded_at) : 'belum upload'}`;
+const uploadInfo = (label, u) => `${label} ${u ? fmtShortDate(u.uploaded_at) : 'belum unggah'}`;
 
 /* ------------------------------------------------------------------ */
 /* REKAP PER SATKER                                                    */

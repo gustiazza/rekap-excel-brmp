@@ -396,7 +396,7 @@ export default function Dashboard() {
 
           <Link to="/upload" className={`${btnPrimary} h-11 px-5 shadow-sm`}>
             <Icon type="upload" className="h-4 w-4" />
-            Upload Excel
+            Unggah File
           </Link>
         </div>
       </section>
@@ -405,7 +405,7 @@ export default function Dashboard() {
       <section className={`${card} flex flex-wrap items-center gap-3 p-4`}>
         <p className="mr-auto text-sm text-slate-500">
           {filtered
-            ? 'Menampilkan file terbaru tiap satker pada rentang tanggal upload ini.'
+            ? 'Menampilkan file terbaru tiap satker pada rentang tanggal unggahan ini.'
             : 'Menampilkan file terbaru tiap satker. Pilih tanggal untuk melihat kondisi pada waktu tertentu.'}
         </p>
 
@@ -543,7 +543,7 @@ export default function Dashboard() {
             rows={perProgram?.rows}
             total={perProgram?.total}
             loading={groupLoading}
-            empty="Belum ada data program. Upload laporan terlebih dahulu."
+            empty="Belum ada data program. Unggah file laporan terlebih dahulu."
             manual={groupManual('PAGU_PROGRAM', 'pagu total program')}
           />
         </RekapSection>

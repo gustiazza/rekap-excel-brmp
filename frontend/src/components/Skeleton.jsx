@@ -83,8 +83,8 @@ function SkeletonRecent({ admin, rows = 5 }) {
     <section className={card}>
       <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
-          <h2 className="text-base font-bold text-slate-900">Aktivitas upload terbaru</h2>
-          <p className="mt-1 text-xs text-slate-400">Riwayat upload terakhir dalam sistem</p>
+          <h2 className="text-base font-bold text-slate-900">Aktivitas unggahan terbaru</h2>
+          <p className="mt-1 text-xs text-slate-400">Riwayat unggahan  terakhir dalam sistem</p>
         </div>
         <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600">
           Lihat semua
@@ -151,16 +151,16 @@ export function DashboardSkeleton({ title, subtitle, admin }) {
           <div className="flex items-end justify-between">
             <div>
               <h2 className="text-lg font-bold text-slate-900">Statistik</h2>
-              <p className="mt-1 text-sm text-slate-500">Ringkasan aktivitas upload dan data setiap pengguna</p>
+              <p className="mt-1 text-sm text-slate-500">Ringkasan aktivitas unggah dan data setiap pengguna</p>
             </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <SkeletonChartCard title="Jumlah upload per pengguna" subtitle="Total file yang diupload setiap pengguna" />
+            <SkeletonChartCard title="Jumlah unggahan per pengguna" subtitle="Total file yang diunggah setiap pengguna" />
             <SkeletonChartCard title="Jumlah data per pengguna" subtitle="Total data hasil rekap setiap pengguna" />
             <SkeletonChartCard
-              title="Jumlah upload per bulan"
-              subtitle="Perkembangan jumlah upload dari waktu ke waktu"
+              title="Jumlah unggahan per bulan"
+              subtitle="Perkembangan jumlah unggahan dari waktu ke waktu"
               className="lg:col-span-2"
             />
           </div>

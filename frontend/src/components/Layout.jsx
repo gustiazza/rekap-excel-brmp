@@ -5,7 +5,7 @@ import { ROLE_LABEL } from '../utils/format';
 
 const ITEMS = [
   { to: '/', label: 'Dashboard', end: true },
-  { to: '/upload', label: 'Upload Excel' },
+  { to: '/upload', label: 'Unggah File' },
   { to: '/pagu', label: 'Pagu & Target' },
   { to: '/pelaporan', label: 'Pelaporan' },
   { to: '/users', label: 'Kelola Pengguna', admin: true },

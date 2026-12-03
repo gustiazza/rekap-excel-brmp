@@ -204,7 +204,7 @@ export default function DetailUpload() {
                 ))}
 
               {!loading && rows.length === 0 && (
-                <tr><td className={`${td} py-8 text-center text-slate-500`} colSpan={COLS.length + 1}>{q ? 'Tidak ada baris yang cocok dengan pencarian.' : 'Tidak ada data hasil rekap pada upload ini.'}</td></tr>
+                <tr><td className={`${td} py-8 text-center text-slate-500`} colSpan={COLS.length + 1}>{q ? 'Tidak ada baris yang cocok dengan pencarian.' : 'Tidak ada data hasil rekap pada unggah ini.'}</td></tr>
               )}
               {rows.map((r, i) => (
                 <tr key={r.id}>

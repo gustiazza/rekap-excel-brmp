@@ -68,17 +68,20 @@ useEffect(() => {
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
             <img src="/logo-kementan.svg" alt="Logo" className="h-8 w-8" />
           </div>
-          <span className="text-lg font-bold text-white">Laporan Realisasi Anggaran</span>
+          <span className="text-lg font-bold text-white">BRMP Perkebunan</span>
         </div>
         <div>
-          <h1 className="max-w-md text-3xl font-bold leading-snug text-white">
-            Unggah laporan realisasi anggaran satker Anda, dan biarkan sistem merekapnya.
-          </h1>
-          <p className="mt-4 max-w-md text-slate-400">
-            Hasil rekap setiap satuan kerja dihimpun dalam satu database terpusat, lengkap per program dan per belanja.
+          <p className="max-w-md text-slate-400">
+            Selamat Datang di
           </p>
+          <h1 className="max-w-md text-4xl font-bold leading-snug text-white">
+            MONERA-BUN
+          </h1>
+          <h1 className="mb-20 max-w-md text-2x1 font-bold leading-snug text-white">
+            Sistem Monitoring Realisasi Anggaran BRMP Perkebunan
+          </h1>
         </div>
-        <p className="text-xs text-slate-500">Sistem Laporan Realisasi Anggaran</p>
+        <p className="text-xs text-slate-500">Sistem Monitoring Realisasi Anggaran</p>
       </div>
 
       <div className="flex items-center justify-center p-6">
