@@ -251,7 +251,7 @@ export default function Users() {
               <tr>
                 <th className={`${th} text-center`}>No</th>
                 <th className={`${th} text-left`}>Nama</th>
-                <th className={`${th} text-center`}>NIP</th>
+                <th className={`${th} text-center`}>Username</th>
                 <th className={`${th} text-left`}>Satker</th>
                 <th className={`${th} text-center`}>Role</th>
                 <th className={`${th} text-center`}>Status</th>

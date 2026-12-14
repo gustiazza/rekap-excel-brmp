@@ -5,7 +5,7 @@ export const rules = {
   required: (label) => (v) => (String(v ?? '').trim() ? '' : `${label} wajib diisi.`),
   email: () => (v) => (EMAIL_RE.test(String(v ?? '').trim()) ? '' : 'Format email tidak valid.'),
   // NIP hanya berupa angka, 5-25 digit
-  nip: () => (v) => (/^\d{5,25}$/.test(String(v ?? '').trim()) ? '' : 'NIP harus berupa angka (5-25 digit).'),
+  nip: () => (v) => (/^\d{5,25}$/.test(String(v ?? '').trim()) ? '' : 'Username harus berupa angka (5-25 digit).'),
   minLength: (n, label) => (v) => (String(v ?? '').length >= n ? '' : `${label} minimal ${n} karakter.`),
   // Hanya diperiksa jika kolom diisi (untuk kolom opsional)
   minLengthIfFilled: (n, label) => (v) => (!v || String(v).length >= n ? '' : `${label} minimal ${n} karakter.`),

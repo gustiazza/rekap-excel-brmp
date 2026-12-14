@@ -53,7 +53,7 @@ export default function Profile() {
 
   const info = [
     { label: 'Nama', value: user.name },
-    { label: 'NIP', value: user.nip, breakAll: true },
+    { label: 'Username', value: user.nip, breakAll: true },
     { label: 'Satker', value: user.satker ? user.satker.name : 'Semua satker (Admin)' },
     { label: 'Role', value: ROLE_LABEL[user.role] },
   ];

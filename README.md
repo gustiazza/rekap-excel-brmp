@@ -1,24 +1,25 @@
-# Laporan Realisasi Anggaran — Lingkup BRMP Perkebunan
+# SIMORA-BUN
+
+**Sistem Monitoring Realisasi Anggaran Lingkup BRMP Perkebunan**
 
 Sistem web multi-pengguna untuk merekap laporan realisasi anggaran satuan kerja (satker). Setiap satker mengunggah file Excel (basis Akrual dan SP2D), lalu sistem menghimpun hasilnya dalam satu database terpusat dan menampilkannya sebagai rekap, grafik, dan PDF siap cetak.
 
 **Demo:** https://lra.brmpperkebunan.workers.dev
-
 ---
 
 ## Fitur
 
-- **Autentikasi** berbasis NIP dan password (JWT), dengan dua peran: `ADMIN` dan `USER`.
+- **Autentikasi** berbasis username dan password (JWT), dengan dua peran: `ADMIN` dan `USER`.
 - **Upload Excel** per satker untuk kategori **Akrual** dan **SP2D**. Sistem membaca baris yang relevan dan menyimpannya sebagai rekap.
-- **Dashboard**
+- **Dashboard** (hanya menampilkan data)
   - Ringkasan Pagu Total, Pagu Efektif, Realisasi Akrual, dan Realisasi SP2D.
-  - **Rekap per Satker** dengan kolom persentase dan target SP2D sampai tanggal yang dipilih.
-  - **Grafik perbandingan antar satker** (Pagu Efektif, Realisasi SP2D, % Target SP2D).
-  - Rekap **Realisasi Akrual** dan **SP2D** per jenis belanja (pegawai, barang, modal).
-  - **Rekap BRMP Perkebunan** per Program, RO, Komponen, dan Sub-komponen (hanya untuk Admin dan satker BRMP Perkebunan).
-  - Filter tanggal untuk melihat kondisi pada waktu tertentu.
+  - Rekap per Satker dan grafik perbandingan antar satker.
+  - Realisasi Akrual dan SP2D per satker per jenis belanja.
+  - Grafik batang rekap per Program dan per Jenis Belanja (Pagu Total, Pagu Efektif, Realisasi SP2D, beserta persentasenya).
+  - Rekap BRMP Perkebunan per Program, RO, Komponen, dan Sub-komponen (hanya Admin dan satker BRMP Perkebunan).
+  - Filter tanggal; Download PDF 1 hanya tersedia bila tanggal sama dengan unggahan terbaru.
+- **Pelaporan**: pengisian Pagu Total dan % Target SP2D (rekap per satker, matriks jenis belanja, rekap BRMP termasuk isi sekaligus), serta riwayat unggahan.
 - **Pagu & Target**: pengisian Pagu Total dan % Target SP2D secara manual.
-- **Pelaporan**: riwayat upload, pencarian satker/pengguna, dan detail per file.
 - **Export PDF** (A4 lanskap) dengan judul dan tanggal mengikuti filter, serta sumber data di bawah tiap tabel.
 - **Kelola Pengguna** oleh Admin.
 

@@ -52,9 +52,9 @@ export default function Layout() {
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl">
             <img src="/logo-kementan.svg" alt="Logo" className="h-8 w-8" />
           </div>
-          <div>
-            <p className="text-base font-bold leading-tight text-white">Realisasi Anggaran</p>
-            <p className="text-xs text-slate-400">Lingkup BRMP Perkebunan</p>
+          <div className="min-w-0">
+            <p className="text-lg font-extrabold leading-tight tracking-tight text-white">SIMORA-BUN</p>
+            <p className="text-[11px] leading-snug text-slate-400">Sistem Monitoring Realisasi Anggaran Lingkup BRMP Perkebunan</p>
           </div>
         </div>
 
@@ -83,7 +83,7 @@ export default function Layout() {
           <button onClick={() => setOpen(true)} aria-label="Buka menu" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm">
             Menu
           </button>
-          <span className="font-bold text-slate-900">RekapXL</span>
+          <span className="font-extrabold tracking-tight text-slate-900">SIMORA-BUN</span>
         </header>
         <main className="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
           <Outlet />

@@ -101,7 +101,7 @@ export default function DetailUpload() {
         {loading && <Skeleton className="h-[38px] w-[137px] rounded-lg" />}
         {!loading && allRows.length > 0 && (
           <button className={btnGhost} onClick={download} disabled={downloading}>
-            {downloading ? 'Mengunduh…' : 'Download hasil'}
+            {downloading ? 'Mengunduh…' : 'Unduh hasil'}
           </button>
         )}
       </div>

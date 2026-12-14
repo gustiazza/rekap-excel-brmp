@@ -3,18 +3,15 @@ import { Link } from 'react-router-dom';
 
 import api, { errMsg } from '../services/api';
 import { useAuth } from '../context/AuthContext';
-import { fmtNum, fmtPct, fmtRpShort } from '../utils/format';
+import { fmtPct, fmtRpShort } from '../utils/format';
+import { longDate } from '../utils/refDate';
 import { btnGhost, btnPrimary, card, input } from '../utils/ui';
 import { Skeleton } from '../components/Skeleton';
-import Select from '../components/Select';
-import useManualInput from '../components/ManualInput';
 import DatePicker from '../components/DatePicker';
-import { BelanjaMatrixTable, GroupRekapTable, RekapSection, SatkerRekapTable } from '../components/RekapTables';
+import { BelanjaMatrixTable, RekapSection, SatkerRekapTable } from '../components/RekapTables';
 import BrmpRekapTable from '../components/BrmpRekapTable';
 import SatkerChart from '../components/SatkerChart';
-import { buildItems } from '../utils/bulkInput';
-import ConfirmModal from '../components/ConfirmModal';
-
+import GroupChart from '../components/GroupChart';
 
 /* ------------------------------------------------------------------ */
 /* IKON                                                                */
@@ -127,99 +124,30 @@ function DashboardStat({ label, value, icon, description, accent = 'navy', loadi
   );
 }
 
+
 /* ------------------------------------------------------------------ */
 /* HALAMAN                                                             */
 /* ------------------------------------------------------------------ */
 
 const EMPTY_FILTER = { date_from: '', date_to: '' };
 
+// Dashboard hanya menampilkan data. Pengisian Pagu Total dan % Target SP2D dilakukan di halaman Pelaporan.
 export default function Dashboard() {
   const { user } = useAuth();
 
   const [filters, setFilters] = useState(EMPTY_FILTER);
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-
-  // Tabel program dan belanja: '' = jumlah seluruh satker (hanya lihat); satu satker = pagu total dapat diubah langsung
-  const [groupSatker, setGroupSatker] = useState('');
-  const [groupData, setGroupData] = useState(null);
-  const [reloadKey, setReloadKey] = useState(0);
   const [pdfBusy, setPdfBusy] = useState(false);
   const [brmp, setBrmp] = useState(null); // rekap khusus BRMP Perkebunan
   const [brmpPdfBusy, setBrmpPdfBusy] = useState(false);
   const [brmpSearch, setBrmpSearch] = useState('');
 
-  // Isi massal Pagu Total dan % Target SP2D di rekap BRMP: nilai ditahan sebagai draft sampai "Simpan Semua"
-  const [bulkOn, setBulkOn] = useState(false);
-  const [drafts, setDrafts] = useState({});
-  const [bulkDate, setBulkDate] = useState('');
-  const [bulkBusy, setBulkBusy] = useState(false);
-  const [bulkError, setBulkError] = useState('');
-  const [confirmCancel, setConfirmCancel] = useState(false);
-
+  // Rekap BRMP Perkebunan hanya untuk Administrator dan pengguna satker BRMP Perkebunan
   const isAdmin = user.role === 'ADMIN';
   const showBrmp = isAdmin || (user.satker?.name || '').trim().toLowerCase() === 'brmp perkebunan';
-  const canEditSatker = (id) => isAdmin || user.satker?.id === Number(id);
-
-  const manual = useManualInput({
-    onSaved: (msg) => {
-      setNotice(msg);
-      setReloadKey((k) => k + 1);
-    },
-  });
 
   const loading = !data;
-
-  const canBulk = Boolean(showBrmp && brmp?.satker && canEditSatker(brmp.satker.id) && brmp.rows?.length);
-  const bulkItems = bulkOn && brmp ? buildItems(drafts, brmp) : [];
-
-  const startBulk = () => {
-    setDrafts({});
-    setBulkError('');
-    setBulkDate(brmp?.ref || '');
-    setBulkOn(true);
-  };
-
-  const discardBulk = () => {
-    setConfirmCancel(false);
-    setBulkOn(false);
-    setDrafts({});
-    setBulkError('');
-  };
-
-  const cancelBulk = () => {
-    if (bulkItems.length) setConfirmCancel(true);
-    else discardBulk();
-  };
-
-  const saveBulk = async () => {
-    if (!bulkItems.length || bulkBusy) return;
-    setBulkBusy(true);
-    setBulkError('');
-    try {
-      const res = await api.put('/pagu/batch', { satker_id: brmp.satker.id, berlaku_mulai: bulkDate || undefined, items: bulkItems });
-      setNotice(res.data?.message || 'Perubahan berhasil disimpan.');
-      setBulkOn(false);
-      setDrafts({});
-      setReloadKey((k) => k + 1);
-    } catch (e) {
-      setBulkError(errMsg(e));
-    } finally {
-      setBulkBusy(false);
-    }
-  };
-
-  // Peringatan bila halaman ditutup saat ada perubahan yang belum disimpan
-  useEffect(() => {
-    if (!bulkItems.length) return undefined;
-    const warn = (e) => {
-      e.preventDefault();
-      e.returnValue = '';
-    };
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [bulkItems.length]);
 
   // Filter tanggal memuat ulang seluruh rekap; tabel lama tetap tampil (redup) selama memuat
   const [refreshing, setRefreshing] = useState(false);
@@ -242,24 +170,7 @@ export default function Dashboard() {
     return () => {
       alive = false;
     };
-  }, [filters, reloadKey]);
-
-  // Rekap program dan belanja untuk satker yang dipilih
-  useEffect(() => {
-    if (!groupSatker) {
-      setGroupData(null);
-      return undefined;
-    }
-    let alive = true;
-    const params = { satker_id: groupSatker, ...Object.fromEntries(Object.entries(filters).filter(([, v]) => v !== '')) };
-    api
-      .get('/dashboard/group', { params })
-      .then((r) => alive && setGroupData(r.data))
-      .catch((e) => alive && setError(errMsg(e)));
-    return () => {
-      alive = false;
-    };
-  }, [groupSatker, filters, reloadKey]);
+  }, [filters]);
 
   // Rekap khusus BRMP Perkebunan mengikuti filter tanggal
   useEffect(() => {
@@ -273,12 +184,7 @@ export default function Dashboard() {
     return () => {
       alive = false;
     };
-  }, [showBrmp, filters, reloadKey]);
-
-  const changeGroupSatker = (v) => {
-    setGroupData(null);
-    setGroupSatker(v);
-  };
+  }, [showBrmp, filters]);
 
   const setFilter = (key, value) =>
     setFilters((f) => {
@@ -297,29 +203,11 @@ export default function Dashboard() {
   }
 
   const totals = data?.totals;
-
-  const groupMode = Boolean(groupSatker);
-  const groupLoading = groupMode ? !groupData : loading;
-  const perProgram = groupMode ? groupData?.per_program : data?.per_program;
-  const perBelanja = groupMode ? groupData?.per_belanja : data?.per_belanja;
-  const groupCanEdit = groupMode && canEditSatker(groupSatker);
-  const groupName = data?.per_satker?.find((r) => String(r.satker.id) === String(groupSatker))?.satker.name || '';
-  const satkerOptions = [
-    { value: '', label: 'Semua Satker (Jumlah)' },
-    ...(data?.per_satker || []).map((r) => ({ value: String(r.satker.id), label: r.satker.name })),
-  ];
-
-  const groupManual = (jenis, labelPrefix) =>
-    groupMode
-      ? {
-          canEdit: groupCanEdit,
-          edit: (r) =>
-            manual.edit({ satkerId: Number(groupSatker), jenis, kode: r.kode, label: `${labelPrefix} ${r.uraian || r.kode}`, current: r.pagu_total }),
-          history: (r) =>
-            manual.history({ satkerId: Number(groupSatker), jenis, kode: r.kode, label: `${labelPrefix} ${r.uraian || r.kode}` }),
-        }
-      : undefined;
   const filtered = Boolean(filters.date_from || filters.date_to);
+
+  // PDF 1 hanya boleh diunduh bila "Sampai tanggal" sama dengan tanggal unggah terbaru (dari seluruh satker)
+  const latestDate = data?.latest_upload_date || null;
+  const pdfAllowed = Boolean(latestDate) && filters.date_to === latestDate;
 
   const downloadBrmpPdf = async () => {
     if (!brmp || brmpPdfBusy) return;
@@ -336,7 +224,7 @@ export default function Dashboard() {
 
   // PDF mengikuti data yang sedang tampil (filter tanggal ikut berlaku)
   const downloadPdf = async () => {
-    if (!data || pdfBusy) return;
+    if (!data || pdfBusy || !pdfAllowed) return;
     setPdfBusy(true);
     try {
       const { downloadRekapPdf } = await import('../utils/pdfRekap');
@@ -380,24 +268,50 @@ export default function Dashboard() {
   return (
     <div className="space-y-7" aria-busy={loading || refreshing}>
       {/* HEADER */}
-      <section className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+      <section className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Dashboard</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900">Realisasi Anggaran Lingkup BRMP Perkebunan</h1>
 
           <p className="mt-1 text-sm text-slate-500">
             Selamat datang kembali, <span className="font-medium text-slate-700">{user.name}</span>
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button type="button" className={`${btnGhost} h-11 px-5`} onClick={downloadPdf} disabled={loading || pdfBusy}>
-            {pdfBusy ? 'Membuat PDF…' : 'Download PDF'}
-          </button>
+        <div className="flex flex-col gap-2 sm:items-end">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              className={`${btnGhost} h-11 px-5`}
+              onClick={downloadPdf}
+              disabled={loading || pdfBusy || !pdfAllowed}
+              title={pdfAllowed ? 'Unduh rekap dalam bentuk PDF' : 'Pilih Sampai tanggal sesuai tanggal unggah terbaru'}
+            >
+              {pdfBusy ? 'Membuat PDF…' : 'Unduh PDF'}
+            </button>
 
-          <Link to="/upload" className={`${btnPrimary} h-11 px-5 shadow-sm`}>
-            <Icon type="upload" className="h-4 w-4" />
-            Unggah File
-          </Link>
+            <Link to="/upload" className={`${btnPrimary} h-11 px-5 shadow-sm`}>
+              <Icon type="upload" className="h-4 w-4" />
+              Unggah File
+            </Link>
+          </div>
+
+          {!loading && (
+            <p className={`max-w-sm text-xs sm:text-right ${pdfAllowed ? 'text-emerald-700' : 'text-slate-500'}`}>
+              {!latestDate ? (
+                'Belum ada file yang diunggah.'
+              ) : pdfAllowed ? (
+                `Tanggal sesuai unggahan terbaru (${longDate(latestDate)}). PDF siap diunduh.`
+              ) : (
+                <>
+                  PDF hanya dapat diunduh jika filter <span className="font-medium">Sampai tanggal</span> sama dengan tanggal unggah
+                  terbaru ({longDate(latestDate)}).{' '}
+                  <button type="button" className="font-semibold text-slate-800 underline" onClick={() => setFilter('date_to', latestDate)}>
+                    Pilih tanggal ini
+                  </button>
+                </>
+              )}
+            </p>
+          )}
         </div>
       </section>
 
@@ -441,15 +355,6 @@ export default function Dashboard() {
         </div>
       )}
 
-      {notice && (
-        <div role="status" className="flex items-start justify-between gap-3 rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <span>{notice}</span>
-          <button type="button" onClick={() => setNotice('')} className="shrink-0 font-semibold hover:underline">
-            Tutup
-          </button>
-        </div>
-      )}
-
       {/* STATISTIK */}
       <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {statCards.map((c) => (
@@ -461,21 +366,15 @@ export default function Dashboard() {
         {/* REKAP PER SATKER */}
         <RekapSection
           title="Rekap per Satker"
-          subtitle="Pagu efektif dan Realisasi Akrual dari file Akrual terbaru, Realisasi SP2D dari file SP2D terbaru. Pagu Total dan % Target SP2D dapat diisi langsung dengan mengklik selnya."
+          subtitle="Pagu efektif dan realisasi Akrual maupun SP2D berdasarkan file terbaru yang diunggah."
         >
-          <SatkerRekapTable
-            rows={data?.per_satker}
-            total={data?.totals}
-            loading={loading}
-            refDate={data?.ref}
-            manual={{ canEdit: canEditSatker, canEditTotal: isAdmin, edit: manual.edit, history: manual.history }}
-          />
+          <SatkerRekapTable rows={data?.per_satker} total={data?.totals} loading={loading} refDate={data?.ref} />
         </RekapSection>
 
         {/* GRAFIK PERBANDINGAN PER SATKER */}
         <RekapSection
-          title="Grafik Perbandingan per Satker"
-          subtitle="Pagu Efektif, Realisasi SP2D, dan Target SP2D (Rp) tiap satker. Gap di atas tiap satker adalah % SP2D dikurangi % Target SP2D."
+          title="Perbandingan Realisasi terhadap Target"
+          subtitle="Pagu efektif dan realisasi Akrual maupun SP2D berdasarkan file terbaru yang diunggah."
         >
           <SatkerChart rows={data?.per_satker} loading={loading} />
         </RekapSection>
@@ -483,165 +382,60 @@ export default function Dashboard() {
         {/* REALISASI AKRUAL PER SATKER PER JENIS BELANJA */}
         <RekapSection
           title="Realisasi Akrual per Satker per Jenis Belanja"
-          subtitle="Pagu efektif dan realisasi dari baris akun (kode 6 digit) file Akrual. Pagu Total dapat diisi langsung dengan mengklik selnya."
+          subtitle="Pagu efektif dan realisasi Akrual berdasarkan file terbaru yang diunggah."
         >
-          <BelanjaMatrixTable
-            kategori="AKRUAL"
-            data={data?.belanja_akrual}
-            loading={loading}
-            manual={{ canEdit: canEditSatker, edit: manual.edit, history: manual.history }}
-          />
+          <BelanjaMatrixTable kategori="AKRUAL" data={data?.belanja_akrual} loading={loading} />
         </RekapSection>
 
         {/* REALISASI SP2D PER SATKER PER JENIS BELANJA */}
         <RekapSection
           title="Realisasi SP2D per Satker per Jenis Belanja"
-          subtitle="Realisasi dari baris akun file SP2D; Pagu Efektif tetap dari file Akrual. Pagu Total dapat diinput langsung, sama dengan tabel di atas."
+          subtitle="Pagu efektif dan realisasi SP2D berdasarkan file terbaru yang diunggah."
         >
-          <BelanjaMatrixTable
-            kategori="SP2D"
-            data={data?.belanja_sp2d}
-            loading={loading}
-            manual={{ canEdit: canEditSatker, edit: manual.edit, history: manual.history }}
-          />
+          <BelanjaMatrixTable kategori="SP2D" data={data?.belanja_sp2d} loading={loading} />
         </RekapSection>
 
-        {/* PILIHAN SATKER UNTUK TABEL PROGRAM DAN BELANJA */}
-        <section className={`${card} flex flex-col gap-3 p-4 sm:flex-row sm:items-center`}>
-          <p className="min-w-0 flex-1 text-sm text-slate-500">
-            {groupMode
-              ? groupCanEdit
-                ? `Menampilkan ${groupName}. Klik angka Pagu Total untuk mengisi atau mengubahnya.`
-                : `Menampilkan ${groupName}. Anda hanya dapat melihat satker ini.`
-              : 'Tabel program dan belanja di bawah menjumlahkan seluruh satker. Pilih satu satker untuk mengisi Pagu Total.'}
-          </p>
-          <Select
-            className="w-full sm:w-80"
-            ariaLabel="Satker untuk rekap program dan belanja"
-            searchable
-            searchPlaceholder="Cari satker..."
-            options={satkerOptions}
-            value={groupSatker}
-            onChange={changeGroupSatker}
-          />
-        </section>
-
-        {/* REKAP PER PROGRAM */}
+        {/* GRAFIK REKAP PER PROGRAM */}
         <RekapSection
-          title="Rekap per Program"
-          subtitle={groupMode ? `Baris Program (kode dua huruf, mis. EC) ${groupName}` : 'Baris Program (kode dua huruf) dari seluruh Satker.'}
-          actions={
-            groupCanEdit ? (
-              <button type="button" className={btnGhost} onClick={() => manual.addProgram(Number(groupSatker))}>
-                Tambah program
-              </button>
-            ) : null
-          }
+          title="Grafik Rekap per Program"
+          subtitle="Pagu Total, Pagu Efektif, dan Realisasi SP2D per program dari seluruh satker."
         >
-          <GroupRekapTable
-            firstLabel="Program"
-            rows={perProgram?.rows}
-            total={perProgram?.total}
-            loading={groupLoading}
-            empty="Belum ada data program. Unggah file laporan terlebih dahulu."
-            manual={groupManual('PAGU_PROGRAM', 'pagu total program')}
-          />
+          <GroupChart rows={data?.per_program?.rows} showKode label="program" loading={loading} />
         </RekapSection>
 
-        {/* REKAP PER BELANJA */}
+        {/* GRAFIK REKAP PER JENIS BELANJA */}
         <RekapSection
-          title="Rekap per Jenis Belanja"
-          subtitle={groupMode ? `Baris Akun Belanja (kode 6 digit) ${groupName}, dikelompokkan menurut jenis belanja.` : 'Baris akun belanja (kode 6 digit) dikelompokkan menurut jenis belanja.'}
+          title="Grafik Rekap per Jenis Belanja"
+          subtitle="Pagu Total, Pagu Efektif, dan Realisasi SP2D per jenis belanja dari seluruh satker."
         >
-          <GroupRekapTable
-            firstLabel="Jenis Belanja"
-            rows={perBelanja?.rows}
-            total={perBelanja?.total}
-            loading={groupLoading}
-            empty="Belum ada data belanja."
-            manual={groupManual('PAGU_BELANJA', 'pagu total')}
-          />
+          <GroupChart rows={data?.per_belanja?.rows} label="jenis belanja" loading={loading} />
         </RekapSection>
 
-        {/* REKAP KHUSUS BRMP PERKEBUNAN */}
+        {/* REKAP KHUSUS BRMP PERKEBUNAN (hanya Administrator dan satker BRMP Perkebunan) */}
         {showBrmp && (
-        <RekapSection
-          title="Rekap BRMP Perkebunan"
-          subtitle="Baris Program, RO, Komponen, dan Sub-komponen dari file Akrual dan SP2D terbaru. Pagu Total dan % Target SP2D diinput manual per baris: klik angkanya untuk mengisi."
-          actions={
-            <div className="flex w-full flex-wrap items-center gap-3">
-              <input
-                type="search"
-                className={`${input} w-full sm:w-64`}
-                placeholder="Cari kode atau nama"
-                aria-label="Cari kode atau nama di rekap BRMP Perkebunan"
-                value={brmpSearch}
-                onChange={(e) => setBrmpSearch(e.target.value)}
-              />
-              <button type="button" className={btnGhost} onClick={downloadBrmpPdf} disabled={!brmp?.rows?.length || brmpPdfBusy}>
-                {brmpPdfBusy ? 'Membuat PDF…' : 'Download PDF'}
-              </button>
-              {canBulk && !bulkOn && (
-                <button type="button" className={`${btnGhost} ml-auto`} onClick={startBulk}>
-                  Isi Pagu Total dan Target SP2D
-                </button>
-              )}
-            </div>
-          }
-        >
-          {bulkOn && (
-            <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 p-3">
-              <div className="grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2">
-                <p className="text-sm text-slate-700">
-                  Isi Pagu Total dan % Target SP2D, lalu tekan Simpan Semua. Kolom yang dikosongkan tidak diubah.
-                </p>
-                <DatePicker
-                  className="w-full sm:w-44"
-                  ariaLabel="Berlaku mulai"
-                  placeholder="Berlaku mulai"
-                  align="right"
-                  value={bulkDate}
-                  onChange={setBulkDate}
+          <RekapSection
+            title="Rekap BRMP Perkebunan"
+            subtitle="Pagu efektif dan realisasi Akrual maupun SP2D berdasarkan file terbaru yang diunggah."
+            actions={
+              <div className="flex w-full flex-wrap items-center gap-3">
+                <input
+                  type="search"
+                  className={`${input} w-full sm:w-64`}
+                  placeholder="Cari kode atau nama"
+                  aria-label="Cari kode atau nama di rekap BRMP Perkebunan"
+                  value={brmpSearch}
+                  onChange={(e) => setBrmpSearch(e.target.value)}
                 />
-
-                <div className="col-span-2 flex flex-wrap items-center gap-3">
-                  <span className="text-sm text-slate-700">{bulkItems.length} perubahan belum disimpan</span>
-                  <button type="button" className={btnGhost} onClick={cancelBulk} disabled={bulkBusy}>
-                    Batal
-                  </button>
-                  <button type="button" className={btnPrimary} onClick={saveBulk} disabled={!bulkItems.length || bulkBusy}>
-                    {bulkBusy ? 'Menyimpan…' : `Simpan Semua${bulkItems.length ? ` (${bulkItems.length})` : ''}`}
-                  </button>
-                </div>
+                <button type="button" className={btnGhost} onClick={downloadBrmpPdf} disabled={!brmp?.rows?.length || brmpPdfBusy}>
+                  {brmpPdfBusy ? 'Membuat PDF…' : 'Unduh PDF'}
+                </button>
               </div>
-
-              {bulkError && <p role="alert" className="mt-2 text-sm text-red-700">{bulkError}</p>}
-            </div>
-          )}
-          <BrmpRekapTable 
-            data={brmp} 
-            bulk={{ on: bulkOn, drafts, set: (jenis, kode, v) => setDrafts((d) => ({ ...d, [`${jenis}|${kode}`]: v })) }}
-            search={brmpSearch} 
-            loading={!brmp}
-            refDate={brmp?.ref}
-            manual={{ canEdit: canEditSatker, edit: manual.edit, history: manual.history }}
-          />
-        </RekapSection>
+            }
+          >
+            <BrmpRekapTable data={brmp} search={brmpSearch} loading={!brmp} refDate={brmp?.ref} />
+          </RekapSection>
         )}
       </div>
-
-      {manual.element}
-
-      {confirmCancel && (
-        <ConfirmModal
-          title="Buang perubahan?"
-          confirmLabel="Ya, Buang Perubahan"
-          onConfirm={discardBulk}
-          onCancel={() => setConfirmCancel(false)}
-        >
-          {bulkItems.length} perubahan belum disimpan akan dibuang. Tindakan ini tidak dapat dibatalkan.
-        </ConfirmModal>
-      )}
 
       {loading && (
         <span className="sr-only" role="status">
